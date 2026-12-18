@@ -1,28 +1,21 @@
 name: First interaction
 
 on:
-  workflow_call:
-
-permissions:
-  issues: write
-  pull-requests: write
+  schedule:
+    - cron: '*/30 * * * *' # Every 30 minutes
+  workflow_dispatch:
 
 jobs:
   greet:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
         with:
-          repo_token: ${{ github.token }}
-          issue_message: |
-            Welcome to AboutCode! Thanks for opening your first issue.
-            Please review our guidelines before getting started:
-            - Contributing: ${{ github.server_url }}/${{ github.repository }}/contribute
-            - Community & Code of Conduct: ${{ github.server_url }}/${{ github.repository }}/community
-            - Security Policy: ${{ github.server_url }}/${{ github.repository }}/security/policy
-          pr_message: |
-            Welcome to AboutCode! Thanks for your first pull request.
-            Please make sure your PR follows our guidelines:
-            - Contributing: ${{ github.server_url }}/${{ github.repository }}/contribute
-            - Community & Code of Conduct: ${{ github.server_url }}/${{ github.repository }}/community
-            - Security Policy: ${{ github.server_url }}/${{ github.repository }}/security/policy
+          app-id: ${{ secrets.ORG_APP_ID }}
+          private-key: ${{ secrets.ORG_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+      - run: pip install -q -r .github/scripts/requirements.txt && python3 .github/scripts/first_interaction.py
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
