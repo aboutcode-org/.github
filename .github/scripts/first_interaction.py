@@ -5,8 +5,7 @@
 # See https://aboutcode.org for more information about nexB OSS projects.
 #
 
-"""Greet first-time contributors across aboutcode-org on their first issue or pull request.
-"""
+"""Greet first-time contributors across aboutcode-org on their first issue and first pull request."""
 
 import os
 from datetime import datetime, timedelta, timezone
@@ -40,11 +39,12 @@ def build_message(repo_url: str, is_pr: bool) -> str:
 
 
 def is_first_contribution(issue: Issue, creator: str) -> bool:
-    """Return True if this issue or PR is the creator's first in the repository."""
-    first_items = list(
-        issue.repository.get_issues(creator=creator, state="all", sort="created", direction="asc")[:1]
-    )
-    return bool(first_items) and first_items[0].number == issue.number
+    """Return True if this is the creator's first issue or first PR in the repository."""
+    is_pr = issue.pull_request is not None
+    for item in issue.repository.get_issues(creator=creator, state="all", sort="created", direction="asc"):
+        if (item.pull_request is not None) == is_pr:
+            return item.number == issue.number
+    return False
 
 
 def already_greeted(issue: Issue) -> bool:
