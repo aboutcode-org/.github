@@ -113,9 +113,13 @@ def main() -> None:
     if warned_urls:
         print("Warned PRs:")
         print("\n".join(f"  {url}" for url in warned_urls))
+    else: 
+        print("No PRs to warn.")
     if closed_urls:
         print("Closed PRs:")
         print("\n".join(f"  {url}" for url in closed_urls))
+    else:
+        print("No PRs to close.")
 
 
 if __name__ == "__main__":
