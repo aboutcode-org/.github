@@ -26,8 +26,11 @@ ORG = "aboutcode-org"
 CUTOFF_DAYS = 15
 WARN_BEFORE_DAYS = 14
 EXEMPT_LABEL = "keep-open"
+EXEMPT_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
+AUTO_CLOSED_LABEL = "auto-closed"
 FAILING_CONCLUSIONS = {"failure", "timed_out"}
 WARNING_MARKER = "<!-- failing-pr-warning -->"
+CLOSE_MARKER = "<!-- failing-ci-pr-auto-closed -->"
 WARNING_MESSAGE = (
     f"{WARNING_MARKER}\n"
     f"This PR has had failing CI checks for {CUTOFF_DAYS - WARN_BEFORE_DAYS} days while the base branch is passing. "
@@ -35,6 +38,7 @@ WARNING_MESSAGE = (
     f"unless tests are fixed, converted to Draft, or `{EXEMPT_LABEL}` is added."
 )
 CLOSE_MESSAGE = (
+    f"{CLOSE_MARKER}\n"
     "Auto-closing this PR because CI checks are failing while the base branch is passing.\n"
     "Kindly fix the failing tests (or convert to Draft while working on it) and reopen anytime."
 )
@@ -85,7 +89,8 @@ def main() -> None:
 
     for issue in github_client.search_issues(query):
         try:
-            # TODO: Exclude PRs from OWNER, MEMBER and COLLABORATOR
+            if issue.raw_data.get("author_association") in EXEMPT_ASSOCIATIONS:
+                continue
             pull_request = issue.as_pull_request()
             repo = pull_request.base.repo
             latest_commit = repo.get_commit(pull_request.head.sha)
@@ -105,6 +110,7 @@ def main() -> None:
                 warned_urls.append(issue.html_url)
             elif latest_commit_at < close_cutoff and warned_at <= now - timedelta(days=WARN_BEFORE_DAYS):
                 issue.create_comment(CLOSE_MESSAGE)
+                issue.add_to_labels(AUTO_CLOSED_LABEL)
                 issue.edit(state="closed")
                 closed_urls.append(issue.html_url)
         except GithubException as error:
