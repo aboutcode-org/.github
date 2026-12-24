@@ -23,10 +23,10 @@ from github.Commit import Commit
 from github.Issue import Issue
 
 ORG = "aboutcode-org"
-CUTOFF_DAYS = 15
-WARN_BEFORE_DAYS = 14
+CUTOFF_DAYS = 15  # Total days before closure (warned after CUTOFF_DAYS - WARN_BEFORE_DAYS)
+WARN_BEFORE_DAYS = 14  # Days between warning comment and auto-closure
 EXEMPT_LABEL = "keep-open"
-EXEMPT_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
+EXEMPT_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}  # Skip maintainer PRs
 AUTO_CLOSED_LABEL = "auto-closed"
 FAILING_CONCLUSIONS = {"failure", "timed_out"}
 WARNING_MARKER = "<!-- failing-pr-warning -->"
@@ -67,17 +67,16 @@ def is_branch_failing(github_client: Github, repo_name: str, branch: str) -> boo
     return has_failing_checks(base_commit) is not False
 
 
-def get_warning_at(issue: Issue, last_commit_at: datetime) -> datetime | None:
-    """Return the timestamp of the warning comment posted on or after last_commit_at."""
+def get_warning_at(issue: Issue) -> datetime | None:
+    """Return the timestamp of the warning comment on the PR, if one exists."""
     for comment in issue.get_comments():
-        if WARNING_MARKER in comment.body and comment.created_at >= last_commit_at:
+        if WARNING_MARKER in comment.body:
             return comment.created_at
 
 
 def main() -> None:
     now = datetime.now(timezone.utc)
     warning_cutoff = now - timedelta(days=CUTOFF_DAYS - WARN_BEFORE_DAYS)
-    close_cutoff = now - timedelta(days=CUTOFF_DAYS)
 
     # TODO: Add created:<{warning_cutoff:%Y-%m-%d} to filter out recent PRs server-side
     # Kept unfiltered for now so existing failing PRs are picked up on the initial backrun
@@ -94,21 +93,20 @@ def main() -> None:
             pull_request = issue.as_pull_request()
             repo = pull_request.base.repo
             latest_commit = repo.get_commit(pull_request.head.sha)
-            latest_commit_at = latest_commit.commit.committer.date
+            latest_commit_at = min(latest_commit.commit.committer.date, pull_request.updated_at)
 
-            if latest_commit_at > warning_cutoff:
-                continue
             if has_failing_checks(latest_commit) is not True:
                 continue
 
             if is_branch_failing(github_client, repo.full_name, pull_request.base.ref):
                 continue
 
-            warned_at = get_warning_at(issue, latest_commit_at)
+            warned_at = get_warning_at(issue)
             if warned_at is None:
-                issue.create_comment(WARNING_MESSAGE)
-                warned_urls.append(issue.html_url)
-            elif latest_commit_at < close_cutoff and warned_at <= now - timedelta(days=WARN_BEFORE_DAYS):
+                if latest_commit_at <= warning_cutoff:
+                    issue.create_comment(WARNING_MESSAGE)
+                    warned_urls.append(issue.html_url)
+            elif warned_at <= now - timedelta(days=WARN_BEFORE_DAYS):
                 issue.create_comment(CLOSE_MESSAGE)
                 issue.add_to_labels(AUTO_CLOSED_LABEL)
                 issue.edit(state="closed")
