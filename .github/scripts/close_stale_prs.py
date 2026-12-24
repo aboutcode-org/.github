@@ -21,16 +21,19 @@ from github.Issue import Issue
 from github.PullRequest import PullRequest
 
 ORG = "aboutcode-org"
-CUTOFF_DAYS = 100
-WARN_BEFORE_DAYS = 14
-EXEMPT_LABEL = "keep-open"
+CUTOFF_DAYS = 100 # Total days with no new commits after CHANGES_REQUESTED before closing (warned at day 86, closed at day 100)
+WARN_BEFORE_DAYS = 14 # Number of days after the warning comment before closing the PR
+EXEMPT_LABEL = "keep-open"  # Label that prevents a PR from being warned or closed
+AUTO_CLOSED_LABEL = "auto-closed"  # Applied when a PR is auto-closed
 WARNING_MARKER = "<!-- stale-pr-warning -->"
+CLOSE_MARKER = "<!-- stale-pr-auto-closed -->"
 WARNING_MESSAGE = (
     f"{WARNING_MARKER}\n"
     f"This PR has had no new commits for {CUTOFF_DAYS - WARN_BEFORE_DAYS} days following requested changes. "
     f"It will be auto-closed in {WARN_BEFORE_DAYS} days unless updates are pushed."
 )
 CLOSE_MESSAGE = (
+    f"{CLOSE_MARKER}\n"
     f"Auto-closing this PR after {CUTOFF_DAYS} days of inactivity following requested changes. "
     "Kindly feel free to push updates and reopen anytime."
 )
@@ -88,6 +91,7 @@ def main():
                 warned_urls.append(issue.html_url)
             elif last_review_at.date() < close_cutoff and warned_on <= today - timedelta(days=WARN_BEFORE_DAYS):
                 issue.create_comment(CLOSE_MESSAGE)
+                issue.add_to_labels(AUTO_CLOSED_LABEL)
                 issue.edit(state="closed")
                 closed_urls.append(issue.html_url)
         except GithubException as error:
