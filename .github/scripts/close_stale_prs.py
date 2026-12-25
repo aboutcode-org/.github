@@ -24,6 +24,7 @@ ORG = "aboutcode-org"
 CUTOFF_DAYS = 100 # Total days with no new commits after CHANGES_REQUESTED before closing (warned at day 86, closed at day 100)
 WARN_BEFORE_DAYS = 14 # Number of days after the warning comment before closing the PR
 EXEMPT_LABEL = "keep-open"  # Label that prevents a PR from being warned or closed
+EXEMPT_AUTHOR_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 AUTO_CLOSED_LABEL = "auto-closed"  # Applied when a PR is auto-closed
 WARNING_MARKER = "<!-- stale-pr-warning -->"
 CLOSE_MARKER = "<!-- stale-pr-auto-closed -->"
@@ -77,8 +78,9 @@ def main():
     warned_urls = []
     closed_urls = []
 
-    # TODO: Exclude PRs from OWNER, MEMBER and COLLABORATOR
     for issue in github_client.search_issues(query):
+        if issue.raw_data.get("author_association") in EXEMPT_AUTHOR_ASSOCIATIONS:
+            continue
         try:
             pull_request = issue.as_pull_request()  # Issue -> PullRequest
             last_review_at = get_latest_review_at(pull_request)
